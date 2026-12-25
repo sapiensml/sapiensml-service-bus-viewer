@@ -113,6 +113,7 @@ a.tile:hover { border-color: var(--colorBrandStroke1); }
 
 .drawer-form { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .drawer-body > * { margin-bottom: 14px; }
+.example { overflow-wrap: anywhere; }
 .small-dialog { max-width: 440px; }
 .stack { display: grid; gap: 14px; }
 

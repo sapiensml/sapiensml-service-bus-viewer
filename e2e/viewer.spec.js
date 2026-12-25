@@ -88,6 +88,8 @@ test('explains a wrong connection and clears the key when closed', async ({ page
   await page.getByRole('button', { name: 'Connect', exact: true }).click();
   const input = page.getByLabel(/^Connection string/);
   await expect(input).toHaveAttribute('type', 'password');
+  await expect(input).toHaveAttribute('placeholder', /^Endpoint=sb:\/\/my-namespace/);
+  await expect(input).toHaveValue('');
   await input.fill('Endpoint=sb://example.com/;SharedAccessKeyName=a;SharedAccessKey=b');
   await page.locator('form').getByRole('button', { name: 'Connect', exact: true }).click();
   await expect(page.getByText(/namespace must look like/)).toBeVisible();
@@ -118,6 +120,9 @@ for (const theme of ['light', 'dark']) {
     await expect(page.getByLabel(/^Connection string/)).toBeVisible();
     await page.waitForTimeout(500);
     await shot('connect');
+    await page.getByRole('tab', { name: 'Name and key' }).click();
+    await expect(page.getByLabel(/^Key/)).toHaveAttribute('placeholder', /example/);
+    await shot('connect-fields');
     await page.setViewportSize({ width: 400, height: 800 });
     await page.goto('/#/demo/queue/orders/explorer');
     await page.reload();

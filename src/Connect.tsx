@@ -6,6 +6,7 @@ import { useState, type FormEvent } from 'react';
 import { api, type Connection } from './api';
 import { ErrorBar } from './ui';
 
+const EXAMPLE = 'Endpoint=sb://my-namespace.servicebus.windows.net/;SharedAccessKeyName=my-policy;SharedAccessKey=AbC123exampleKey=';
 const START = { connectionString: '', namespace: '', policy: '', key: '', entity: '', name: '', transport: 'websocket' };
 
 export function ConnectDrawer({ open, canRemember, onClose, onConnected }: { open: boolean; canRemember: boolean; onClose: () => void; onConnected: (c: Connection) => void }) {
@@ -54,20 +55,20 @@ export function ConnectDrawer({ open, canRemember, onClose, onConnected }: { ope
             <Tab value="fields">Name and key</Tab>
           </TabList>
           {mode === 'string' ? (
-            <Field label="Connection string" required hint="Starts with Endpoint=sb://">
-              <Input type="password" value={form.connectionString} onChange={set('connectionString')} autoComplete="off" />
+            <Field label="Connection string" required hint={<span className="example">Example: {EXAMPLE}</span>}>
+              <Input type="password" value={form.connectionString} onChange={set('connectionString')} placeholder={EXAMPLE} autoComplete="off" />
             </Field>
           ) : (
             <>
               <Field label="Namespace" required><Input value={form.namespace} onChange={set('namespace')} placeholder="my-namespace.servicebus.windows.net" /></Field>
-              <Field label="Policy name" required><Input value={form.policy} onChange={set('policy')} placeholder="RootManageSharedAccessKey" /></Field>
-              <Field label="Key" required><Input type="password" value={form.key} onChange={set('key')} autoComplete="off" /></Field>
+              <Field label="Policy name" required><Input value={form.policy} onChange={set('policy')} placeholder="my-policy" /></Field>
+              <Field label="Key" required><Input type="password" value={form.key} onChange={set('key')} placeholder="AbC123exampleKey=" autoComplete="off" /></Field>
             </>
           )}
-          <Field label="Queue or subscription" hint="Only needed when the policy cannot list the namespace. For a subscription, enter topic/subscriptions/name.">
-            <Input value={form.entity} onChange={set('entity')} />
+          <Field label="Queue or subscription" hint="Only needed when the policy cannot list the namespace. ">
+            <Input value={form.entity} onChange={set('entity')} placeholder="my-queue  or  my-topic/subscriptions/my-subscription" />
           </Field>
-          <Field label="Display name" hint="Optional"><Input value={form.name} onChange={set('name')} maxLength={80} /></Field>
+          <Field label="Display name" hint="Optional"><Input value={form.name} onChange={set('name')} placeholder="My test namespace" maxLength={80} /></Field>
           <Field label="Network">
             <RadioGroup value={form.transport} onChange={set('transport')}>
               <Radio value="websocket" label="Port 443 (works through most firewalls)" />

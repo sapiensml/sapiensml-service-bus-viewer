@@ -19,6 +19,8 @@ test('goes from the namespace to a message', async ({ page }) => {
   await expect(page.locator('.tile', { hasText: 'Dead-letter' })).toContainText('7');
   await page.getByRole('link', { name: 'orders' }).click();
   await expect(rows(page)).toHaveCount(100);
+  await page.getByRole('button', { name: 'Peek from start' }).click();
+  await expect(rows(page).first()).toContainText('9e3779b1');
   await rows(page).first().click();
   const detail = page.getByRole('region', { name: 'Message 1', exact: true });
   await expect(detail.locator('pre')).toContainText('"orderId": "ORD-10401"');
@@ -27,9 +29,28 @@ test('goes from the namespace to a message', async ({ page }) => {
   await expect(detail.getByRole('row', { name: /^Content type/ })).toContainText('application/json');
 });
 
+test('shows the newest messages first, then older ones, and sorts', async ({ page }) => {
+  await page.goto('/#/demo/queue/orders/explorer');
+  const first = rows(page).first().locator('td').first();
+  await expect(rows(page)).toHaveCount(100);
+  await expect(first).toHaveText('130');
+  await expect(rows(page).last().locator('td').first()).toHaveText('31');
+  await page.getByRole('button', { name: 'Load older messages' }).click();
+  await expect(rows(page)).toHaveCount(130);
+  await expect(first).toHaveText('130');
+  await expect(page.getByRole('status')).toContainText('no older messages');
+  await expect(page.getByRole('columnheader', { name: 'Enqueued time' })).toHaveAttribute('aria-sort', 'descending');
+  await page.getByRole('button', { name: 'Enqueued time' }).click();
+  await expect(first).toHaveText('1');
+  await page.getByRole('button', { name: 'Peek latest' }).click();
+  await expect(rows(page)).toHaveCount(100);
+  await expect(first).toHaveText('130');
+});
+
 test('peeks further, from a number, and filters', async ({ page }) => {
   await page.goto('/#/demo/queue/orders/explorer');
   await expect(rows(page)).toHaveCount(100);
+  await page.getByRole('button', { name: 'Peek from start' }).click();
   await page.getByRole('button', { name: 'Peek next messages' }).click();
   await expect(rows(page)).toHaveCount(130);
   await expect(page.getByRole('status')).toContainText('end reached');
@@ -65,6 +86,8 @@ test('opens topics, subscriptions, properties and empty queues', async ({ page }
 
 test('works with the keyboard', async ({ page }) => {
   await page.goto('/#/demo/queue/invoices/explorer');
+  await page.getByRole('button', { name: 'Peek from start' }).click();
+  await expect(rows(page).first().locator('td').first()).toHaveText('1');
   await rows(page).first().focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('.detail pre')).toContainText('INV-2201');

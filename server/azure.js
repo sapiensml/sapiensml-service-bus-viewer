@@ -3,6 +3,7 @@
 import { ServiceBusAdministrationClient, ServiceBusClient } from '@azure/service-bus';
 import Long from 'long';
 import WebSocket from 'ws';
+import { peekLatest } from './latest.js';
 import { toMessage } from './messages.js';
 import { toConnectionString, UserError } from './settings.js';
 
@@ -167,12 +168,29 @@ export class AzureProvider {
     return this.#run(() => this.#peek(entity, sub, max, from));
   }
 
-  async #peek(entity, sub, max, from) {
+  /** The newest messages, or the newest of those before a sequence number. */
+  async latest(entity, sub, max, before) {
+    return this.#run(() => this.#receiver(entity, sub, async (receiver) => {
+      const peek = (count, from) => receiver.peekMessages(count, { fromSequenceNumber: Long.fromString(String(from)), ...signal() });
+      const found = await peekLatest(peek, (m) => BigInt(m.sequenceNumber.toString()), max, before === null ? null : BigInt(before));
+      return found.map(toMessage);
+    }));
+  }
+
+  async #receiver(entity, sub, work) {
     const options = { receiveMode: 'peekLock', ...(sub === 'deadletter' ? { subQueueType: 'deadLetter' } : {}) };
     const receiver = entity.queue !== undefined
       ? this.client.createReceiver(entity.queue, options)
       : this.client.createReceiver(entity.topic, entity.subscription, options);
     try {
+      return await work(receiver);
+    } finally {
+      await receiver.close().catch(() => {});
+    }
+  }
+
+  async #peek(entity, sub, max, from) {
+    return this.#receiver(entity, sub, async (receiver) => {
       const out = [];
       let next = Long.fromString(from);
       // One call can return fewer messages than asked for, so keep going until the queue has no more
@@ -183,9 +201,7 @@ export class AzureProvider {
         next = Long.fromValue(batch[batch.length - 1].sequenceNumber).add(1);
       }
       return out.map(toMessage);
-    } finally {
-      await receiver.close().catch(() => {});
-    }
+    });
   }
 
   async close() {

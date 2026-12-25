@@ -2,7 +2,7 @@
 import {
   Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, Option, SearchBox, Spinner, Switch, Tab, TabList, Toolbar, ToolbarButton, ToolbarDivider,
 } from '@fluentui/react-components';
-import { ArrowDownloadRegular, ArrowForwardRegular, DismissRegular, EyeRegular, MailInboxRegular, OptionsRegular } from '@fluentui/react-icons';
+import { ArrowClockwiseRegular, ArrowDownloadRegular, ArrowDownRegular, ArrowUpRegular, ArrowForwardRegular, DismissRegular, EyeRegular, MailInboxRegular, OptionsRegular } from '@fluentui/react-icons';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { api, type Body, type Entity, type Message } from './api';
 import { formatDate, formatNumber, formatSize, prettyJson } from './format';
@@ -10,6 +10,17 @@ import { CopyButton, Empty, ErrorBar, Loading } from './ui';
 
 type Sub = 'active' | 'deadletter';
 const PAGE = 100;
+/** from: null means the newest messages */
+const LATEST: { from: string | null; max: number } = { from: null, max: PAGE };
+type SortKey = 'sequenceNumber' | 'enqueuedTime' | 'messageId' | 'deliveryCount' | 'subject' | 'state' | 'deadLetterReason' | 'size';
+
+function compare(a: Message, b: Message, key: SortKey): number {
+  const sequence = Number(BigInt(a.sequenceNumber) - BigInt(b.sequenceNumber));
+  if (key === 'sequenceNumber') return sequence;
+  if (key === 'size') return a.body.size - b.body.size || sequence;
+  if (key === 'deliveryCount') return a.deliveryCount - b.deliveryCount || sequence;
+  return (a[key] ?? '').localeCompare(b[key] ?? '') || sequence;
+}
 const REFRESH_SECONDS = 10;
 
 function download(name: string, content: BlobPart, type: string) {
@@ -27,7 +38,8 @@ const matches = (m: Message, text: string) =>
 export function Explorer({ id, entity, deadLetterCount, activeCount, onRefreshCounts }: { id: string; entity: Entity; activeCount: number | null; deadLetterCount: number | null; onRefreshCounts: () => void }) {
   const [sub, setSub] = useState<Sub>('active');
   const [messages, setMessages] = useState<Message[] | null>(null);
-  const [start, setStart] = useState({ from: '0', max: PAGE });
+  const [start, setStart] = useState(LATEST);
+  const [sort, setSort] = useState<{ key: SortKey; down: boolean }>({ key: 'enqueuedTime', down: true });
   const [end, setEnd] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -38,14 +50,14 @@ export function Explorer({ id, entity, deadLetterCount, activeCount, onRefreshCo
   const [at, setAt] = useState<Date | null>(null);
   const run = useRef(0);
 
-  const peek = useCallback(async (which: Sub, from: string, max: number, append: boolean) => {
+  const peek = useCallback(async (which: Sub, from: string | null, max: number, loaded: Message[] | null) => {
     const mine = ++run.current;
     setBusy(true);
     setError('');
     try {
-      const batch = await api.messages(id, entity, which, from, max);
+      const batch = await api.messages(id, entity, which, from === null ? { order: 'latest', ...(loaded?.[0] ? { before: loaded[0].sequenceNumber } : {}) } : { from }, max);
       if (mine !== run.current) return;
-      setMessages((old) => (append && old ? [...old, ...batch] : batch));
+      setMessages(!loaded ? batch : from === null ? [...batch, ...loaded] : [...loaded, ...batch]);
       setEnd(batch.length < max);
       setAt(new Date());
     } catch (e) {
@@ -55,9 +67,9 @@ export function Explorer({ id, entity, deadLetterCount, activeCount, onRefreshCo
     }
   }, [id, entity]);
 
-  useEffect(() => { void peek('active', '0', PAGE, false); return () => { run.current += 1; }; }, [peek]);
+  useEffect(() => { void peek('active', null, PAGE, null); return () => { run.current += 1; }; }, [peek]);
 
-  const restart = useCallback(() => { onRefreshCounts(); return peek(sub, start.from, start.max, false); }, [onRefreshCounts, peek, sub, start]);
+  const restart = useCallback(() => { onRefreshCounts(); return peek(sub, start.from, start.max, null); }, [onRefreshCounts, peek, sub, start]);
   // Wait for each answer before planning the next refresh, so slow answers never pile up
   useEffect(() => {
     if (!auto || busy) return undefined;
@@ -69,20 +81,21 @@ export function Explorer({ id, entity, deadLetterCount, activeCount, onRefreshCo
     setSub(which);
     setMessages(null);
     setSelected(null);
-    setStart({ from: '0', max: PAGE });
-    void peek(which, '0', PAGE, false);
+    startAt(null, PAGE, which);
   }
-  function fromStart() {
-    setStart({ from: '0', max: PAGE });
+  function startAt(from: string | null, max: number, which = sub) {
+    setStart({ from, max });
+    // What was asked for comes first: the newest message, or the number to start from
+    setSort({ key: from === null ? 'enqueuedTime' : 'sequenceNumber', down: from === null });
     setSelected(null);
     onRefreshCounts();
-    void peek(sub, '0', PAGE, false);
+    void peek(which, from, max, null);
   }
   const last = messages?.at(-1)?.sequenceNumber;
-  const next = last ? String(BigInt(last) + 1n) : start.from;
+  const more = () => void peek(sub, start.from === null ? null : last ? String(BigInt(last) + 1n) : start.from, start.max, messages);
 
   const text = filter.trim().toLowerCase();
-  const shown = useMemo(() => (messages ?? []).filter((m) => !text || matches(m, text)), [messages, text]);
+  const shown = useMemo(() => (messages ?? []).filter((m) => !text || matches(m, text)).sort((a, b) => (sort.down ? -1 : 1) * compare(a, b, sort.key)), [messages, text, sort]);
   const current = messages?.find((m) => m.sequenceNumber === selected) ?? null;
   const name = 'queue' in entity ? entity.queue : `${entity.topic}-${entity.subscription}`;
 
@@ -96,12 +109,15 @@ export function Explorer({ id, entity, deadLetterCount, activeCount, onRefreshCo
     (e.currentTarget.parentElement!.children[to] as HTMLElement).focus();
   }
 
+  const columns: [SortKey, string, boolean?][] = [['sequenceNumber', 'Sequence number', true], ['messageId', 'Message ID'], ['enqueuedTime', 'Enqueued time'], ['deliveryCount', 'Delivery count', true], ['subject', 'Label/Subject'],
+    sub === 'deadletter' ? ['deadLetterReason', 'Dead-letter reason'] : ['state', 'State'], ['size', 'Body size', true]];
   const label = (title: string, count: number | null) => (count === null ? title : `${title} (${formatNumber(count)})`);
   return (
     <div className="explorer">
       <Toolbar className="commands" aria-label="Message explorer commands">
-        <ToolbarButton icon={<EyeRegular />} disabled={busy} onClick={fromStart}>Peek from start</ToolbarButton>
-        <ToolbarButton icon={<ArrowForwardRegular />} disabled={busy || !messages} onClick={() => void peek(sub, next, start.max, true)}>Peek next messages</ToolbarButton>
+        <ToolbarButton icon={<ArrowClockwiseRegular />} disabled={busy} onClick={() => startAt(null, PAGE)}>Peek latest</ToolbarButton>
+        <ToolbarButton icon={<EyeRegular />} disabled={busy} onClick={() => startAt('0', PAGE)}>Peek from start</ToolbarButton>
+        <ToolbarButton icon={<ArrowForwardRegular />} disabled={busy || !messages || (start.from === null && end)} onClick={more}>{start.from === null ? 'Load older messages' : 'Peek next messages'}</ToolbarButton>
         <ToolbarButton icon={<OptionsRegular />} disabled={busy} onClick={() => setOptions(true)}>Peek with options</ToolbarButton>
         <ToolbarDivider />
         <ToolbarButton icon={<ArrowDownloadRegular />} disabled={!shown.length} onClick={() => download(`${name.replace(/[^\w.-]+/g, '-')}-${sub}.json`, JSON.stringify(shown, null, 2), 'application/json')}>Export JSON</ToolbarButton>
@@ -115,15 +131,18 @@ export function Explorer({ id, entity, deadLetterCount, activeCount, onRefreshCo
       <div className="table-tools">
         <SearchBox size="small" className="wide" placeholder="Filter loaded messages by ID, label, property or body" aria-label="Filter loaded messages" value={filter} onChange={(_, d) => setFilter(d.value)} />
         <span className="muted" role="status">
-          {busy ? <Spinner size="extra-tiny" label="Peeking…" /> : messages && `${text ? `${shown.length} of ` : ''}${messages.length} message${messages.length === 1 ? '' : 's'} loaded${end ? ', end reached' : ''}${at ? ` · ${at.toLocaleTimeString()}` : ''}`}
+          {busy ? <Spinner size="extra-tiny" label="Peeking…" /> : messages && `${text ? `${shown.length} of ` : ''}${messages.length} message${messages.length === 1 ? '' : 's'} loaded${end ? (start.from === null ? ', no older messages' : ', end reached') : ''}${at ? ` · ${at.toLocaleTimeString()}` : ''}`}
         </span>
       </div>
       <div className="table-scroll messages">
         {!messages && busy && <Loading label="Peeking messages…" />}
-        {messages && !messages.length && <Empty icon={<MailInboxRegular />} title={sub === 'active' ? 'No messages to show' : 'No dead-letter messages'}>{start.from === '0' ? 'Messages that arrive are shown the next time you peek. A message that an application has already received is gone.' : `There are no messages from sequence number ${start.from} on.`}</Empty>}
+        {messages && !messages.length && <Empty icon={<MailInboxRegular />} title={sub === 'active' ? 'No messages to show' : 'No dead-letter messages'}>{start.from === '0' || start.from === null ? 'Messages that arrive are shown the next time you peek. A message that an application has already received is gone.' : `There are no messages from sequence number ${start.from} on.`}</Empty>}
         {!!messages?.length && (
           <table className="grid rows">
-            <thead><tr><th className="num">Sequence number</th><th>Message ID</th><th>Enqueued time</th><th className="num">Delivery count</th><th>Label/Subject</th>{sub === 'deadletter' ? <th>Dead-letter reason</th> : <th>State</th>}<th className="num">Body size</th></tr></thead>
+            <thead><tr>{columns.map(([key, title, numeric]) => (
+              <th key={key} className={numeric ? 'num' : undefined} aria-sort={sort.key === key ? (sort.down ? 'descending' : 'ascending') : undefined}>
+                <button type="button" onClick={() => setSort({ key, down: sort.key === key ? !sort.down : key === 'enqueuedTime' || !!numeric })}>{title}{sort.key === key && (sort.down ? <ArrowDownRegular /> : <ArrowUpRegular />)}</button>
+              </th>))}</tr></thead>
             <tbody>
               {shown.map((m, i) => (
                 <tr key={m.sequenceNumber} tabIndex={m.sequenceNumber === selected || (i === 0 && !current) ? 0 : -1} aria-selected={m.sequenceNumber === selected} onClick={() => setSelected(m.sequenceNumber)} onKeyDown={(e) => onRowKey(e, i)}>
@@ -136,13 +155,13 @@ export function Explorer({ id, entity, deadLetterCount, activeCount, onRefreshCo
         )}
       </div>
       {current && <Detail key={current.sequenceNumber} message={current} onClose={() => setSelected(null)} />}
-      {options && <PeekOptions start={start} onClose={() => setOptions(false)} onPeek={(from, max) => { setOptions(false); setSelected(null); setStart({ from, max }); void peek(sub, from, max, false); }} />}
+      {options && <PeekOptions start={start} onClose={() => setOptions(false)} onPeek={(from, max) => { setOptions(false); startAt(from, max); }} />}
     </div>
   );
 }
 
-function PeekOptions({ start, onClose, onPeek }: { start: { from: string; max: number }; onClose: () => void; onPeek: (from: string, max: number) => void }) {
-  const [from, setFrom] = useState(start.from);
+function PeekOptions({ start, onClose, onPeek }: { start: { from: string | null; max: number }; onClose: () => void; onPeek: (from: string, max: number) => void }) {
+  const [from, setFrom] = useState(start.from ?? '0');
   const [max, setMax] = useState(String(start.max));
   const valid = /^\d{1,19}$/.test(from.trim()) && BigInt(from.trim()) <= 9223372036854775807n;
   return (

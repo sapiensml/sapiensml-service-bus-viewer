@@ -42,6 +42,14 @@ it('stops at the end, and only ever opens peek-lock receivers', async () => {
   expect(fake.receivers[0].args).toEqual(['t', 's', { receiveMode: 'peekLock', subQueueType: 'deadLetter' }]);
 });
 
+it('returns the newest messages in order', async () => {
+  fake.total = 5000;
+  const messages = await provider().latest({ queue: 'orders' }, 'active', 100, null);
+  expect(messages.map((m) => m.sequenceNumber)).toEqual(Array.from({ length: 100 }, (_, i) => String(4901 + i)));
+  expect(fake.receivers).toHaveLength(1);
+  expect(fake.receivers[0].closed).toBe(true);
+});
+
 it('finds out what the policy may see', async () => {
   expect(await provider().probe()).toBe('namespace');
   fake.admin = denied;

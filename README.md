@@ -10,7 +10,7 @@ See what is inside your Azure Service Bus queues, topics and dead-letter queues,
 - **Read-only.** Messages are peeked: never received, locked, completed or deleted. Your applications still get every message.
 - **Works without portal access.** All you need is a shared access policy. A policy with only the **Listen** permission is enough to look into one queue or subscription.
 - **Every detail of a message:** formatted JSON, XML, text or binary body, custom properties, system properties, and why it was dead-lettered.
-- **Find messages:** start from any sequence number, load more, filter by ID, label, property or body, refresh automatically, export to JSON.
+- **Find messages:** the newest come first; load older ones, start from any sequence number, sort, filter by ID, label, property or body, refresh automatically, export to JSON.
 - **Private.** The viewer runs on your computer and connects only to Service Bus. No telemetry, no cloud service, no account.
 - **Light and dark themes,** and keyboard use of the message list.
 

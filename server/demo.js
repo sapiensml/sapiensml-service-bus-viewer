@@ -107,5 +107,10 @@ export class DemoProvider {
     return (sub === 'deadletter' ? e.dead : e.active).filter((m) => m.sequenceNumber >= BigInt(from)).slice(0, max).map(toMessage);
   }
 
+  async latest(entity, sub, max, before) {
+    const e = this.#find(entity);
+    return (sub === 'deadletter' ? e.dead : e.active).filter((m) => before === null || m.sequenceNumber < BigInt(before)).slice(-max).map(toMessage);
+  }
+
   async close() {}
 }

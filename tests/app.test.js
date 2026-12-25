@@ -116,6 +116,12 @@ describe('messages', () => {
     const { messages } = (await send('/api/connections/demo/messages?queue=orders&from=120&max=5')).json;
     expect(messages.map((m) => m.sequenceNumber)).toEqual(['120', '121', '122', '123', '124']);
   });
+  it('returns the newest messages, and the ones before them', async () => {
+    const get = async (q) => (await send(`/api/connections/demo/messages?queue=orders&order=latest&max=3${q}`)).json.messages.map((m) => m.sequenceNumber);
+    expect(await get('')).toEqual(['128', '129', '130']);
+    expect(await get('&before=128')).toEqual(['125', '126', '127']);
+    expect((await send('/api/connections/demo/messages?queue=orders&order=latest&before=x')).status).toBe(400);
+  });
   it('keeps unexpected errors out of the page', async () => {
     const { id } = (await connect()).json;
     const r = await send(`/api/connections/${id}/messages?queue=orders`);

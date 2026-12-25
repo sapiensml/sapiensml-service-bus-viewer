@@ -57,6 +57,7 @@ export const api = {
   topics: (id: string) => call<TopicRow[]>(of(id, 'topics')),
   subscriptions: (id: string, topic: string) => call<SubscriptionRow[]>(of(id, 'subscriptions', { topic })),
   entity: async (id: string, entity: Entity) => (await call<{ details: EntityDetails | null }>(of(id, 'entity', { ...entity }))).details,
-  messages: async (id: string, entity: Entity, sub: 'active' | 'deadletter', from: string, max: number) =>
-    (await call<{ messages: Message[] }>(of(id, 'messages', { ...entity, sub, from, max: String(max) }))).messages,
+  /** Forward from a sequence number, or the newest messages, optionally before a sequence number. Always oldest first. */
+  messages: async (id: string, entity: Entity, sub: 'active' | 'deadletter', at: { from: string } | { order: 'latest'; before?: string }, max: number) =>
+    (await call<{ messages: Message[] }>(of(id, 'messages', { ...entity, sub, ...at, max: String(max) }))).messages,
 };

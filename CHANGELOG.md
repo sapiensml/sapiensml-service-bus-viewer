@@ -9,7 +9,7 @@ First public release.
 ### Added
 
 - **Namespaces:** queues, topics and subscriptions with their message counts, sizes and settings.
-- **Message explorer:** peek at active and dead-letter messages from the start or from a sequence number, load more, filter, refresh automatically and export to JSON.
+- **Message explorer:** peek at the newest active and dead-letter messages first, load older ones, or start from the beginning or a sequence number; sort, filter, refresh automatically and export to JSON.
 - **Message details:** JSON, XML, text and binary bodies, custom and system properties, dead-letter reason.
 - **Connections** with a connection string or a policy name and key, over port 443 or AMQP. They can be remembered on Windows and macOS, protected by the operating system.
 - **Demo mode** with made-up data.

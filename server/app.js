@@ -132,8 +132,13 @@ export function createApp({ store, version, demo = false, allowedHosts = [], dis
             const max = Number(query.get('max') ?? 100);
             const from = query.get('from') ?? '0';
             if (!Number.isInteger(max) || max < 1 || max > MAX_MESSAGES) throw new UserError(`The number of messages must be between 1 and ${MAX_MESSAGES}.`);
-            if (!/^\d{1,19}$/.test(from) || BigInt(from) > 9223372036854775807n) throw new UserError('The sequence number must be a whole number.');
-            return { messages: await provider.messages(entityFrom(query), query.get('sub') === 'deadletter' ? 'deadletter' : 'active', max, from) };
+            const before = query.get('before');
+            for (const n of [from, before ?? '0']) {
+              if (!/^\d{1,19}$/.test(n) || BigInt(n) > 9223372036854775807n) throw new UserError('The sequence number must be a whole number.');
+            }
+            const sub = query.get('sub') === 'deadletter' ? 'deadletter' : 'active';
+            if (query.get('order') === 'latest') return { messages: await provider.latest(entityFrom(query), sub, max, before) };
+            return { messages: await provider.messages(entityFrom(query), sub, max, from) };
           }
           default:
         }

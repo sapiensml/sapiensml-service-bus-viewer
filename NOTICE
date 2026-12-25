@@ -1,0 +1,11 @@
+SapiensML Service Bus Viewer
+Copyright 2026 SapiensML Technologies
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The page includes React and Fluent UI React (MIT License), among others. Their
+licence texts are in dist/THIRD-PARTY-LICENSES.md of the release package.
+
+This is an independent project. It is not affiliated with, endorsed by or
+sponsored by Microsoft. Microsoft, Azure and Azure Service Bus are trademarks
+of the Microsoft group of companies.

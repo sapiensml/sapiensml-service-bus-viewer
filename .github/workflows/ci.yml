@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    # Windows and macOS also test the real key protection of those systems
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: npm run test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-test-results-${{ matrix.os }}
+          path: test-results
+          retention-days: 7
+
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - name: Install and start the package
+        run: |
+          npm pack
+          npm install -g ./sapiensml-service-bus-viewer-*.tgz
+          sapiensml-service-bus-viewer --demo --no-open --port 8801 &
+          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://localhost:8801/ | grep 'Service Bus Viewer'
+          curl -fsS http://localhost:8801/api/connections/demo/queues | grep orders
+      - name: Build and start the Docker image
+        run: |
+          docker build -t viewer .
+          docker run -d --name viewer --read-only -p 127.0.0.1:8790:8790 viewer --demo
+          curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://localhost:8790/api/connections/demo/queues | grep orders
+          docker logs viewer

@@ -1,0 +1,30 @@
+name: Bug report
+description: Something doesn't work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. **Never paste keys, connection strings or real messages.** Security issues go through SECURITY.md, not here.
+  - type: input
+    id: version
+    attributes:
+      label: Viewer version
+      description: At the bottom of the first page, or from --version
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system, browser and Node.js version
+      placeholder: Windows 11, Edge, Node.js 22.13 (or Docker)
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: The steps, what you expected and what you saw instead. Does it also happen with --demo?
+    validations:
+      required: true

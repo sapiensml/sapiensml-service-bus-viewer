@@ -1,0 +1,67 @@
+{
+  "name": "sapiensml-service-bus-viewer",
+  "version": "1.0.0",
+  "description": "A read-only viewer for Azure Service Bus queues, topics and dead-letter messages, with a familiar portal layout. Runs on your own computer.",
+  "license": "Apache-2.0",
+  "author": "SapiensML Technologies (https://sapiensml.com)",
+  "homepage": "https://github.com/sapiensml/sapiensml-service-bus-viewer#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sapiensml/sapiensml-service-bus-viewer.git"
+  },
+  "bugs": {
+    "url": "https://github.com/sapiensml/sapiensml-service-bus-viewer/issues"
+  },
+  "keywords": [
+    "azure",
+    "azure-service-bus",
+    "service-bus",
+    "message-queue",
+    "dead-letter-queue",
+    "queue-viewer",
+    "peek",
+    "amqp",
+    "developer-tools"
+  ],
+  "type": "module",
+  "bin": {
+    "sapiensml-service-bus-viewer": "bin/cli.js"
+  },
+  "files": [
+    "bin",
+    "server",
+    "dist",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node bin/cli.js",
+    "demo": "node bin/cli.js --demo",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@azure/service-bus": "^7.10.0",
+    "long": "^5.3.2",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@fluentui/react-components": "^9.75.3",
+    "@fluentui/react-icons": "^2.0.348",
+    "@playwright/test": "^1.66.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "jsdom": "^31.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

@@ -10,9 +10,9 @@ import { UserError } from './settings.js';
 
 const APP = 'sapiensml-service-bus-viewer';
 
-function run(file, args, input) {
+function run(file, args, input, env = process.env) {
   return new Promise((resolve, reject) => {
-    const child = spawn(file, args, { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true, timeout: 20000 });
+    const child = spawn(file, args, { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true, timeout: 20000, env });
     let out = '';
     child.stdout.setEncoding('utf8').on('data', (d) => { out += d; });
     child.on('error', reject);
@@ -22,9 +22,13 @@ function run(file, args, input) {
   });
 }
 
+// Started from PowerShell 7, the viewer inherits module folders that Windows PowerShell cannot use. Without the
+// variable, Windows PowerShell uses its own.
+const withoutModulePath = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toLowerCase() !== 'psmodulepath'));
+
 // Keys travel through standard input, never as arguments, which other programs could read.
 const windows = {
-  powershell: (script, input) => run(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32\\WindowsPowerShell\\v1.0\\powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', script], input),
+  powershell: (script, input) => run(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32\\WindowsPowerShell\\v1.0\\powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', script], input, withoutModulePath()),
   protect: (id, key) => windows.powershell('ConvertFrom-SecureString (ConvertTo-SecureString ([Console]::In.ReadToEnd().Trim()) -AsPlainText -Force)', key),
   unprotect: (id, saved) => windows.powershell("(New-Object System.Net.NetworkCredential('', (ConvertTo-SecureString ([Console]::In.ReadToEnd().Trim())))).Password", saved),
   forget: async () => {},

@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -25,6 +25,22 @@ describe.runIf(['win32', 'darwin'].includes(process.platform))('on Windows and m
     expect(await again.list()).toEqual([]);
     await expect(again.key(meta.id)).rejects.toThrow(/no longer saved/);
   });
+});
+
+// PowerShell 7 passes its module folders on to the programs it starts, and Windows PowerShell cannot load those modules
+it.runIf(process.platform === 'win32')('protects the key when started from PowerShell 7', async () => {
+  const module = path.join(folder, 'Modules', 'Microsoft.PowerShell.Security');
+  await mkdir(module, { recursive: true });
+  await writeFile(path.join(module, 'Microsoft.PowerShell.Security.psd1'), "@{ ModuleVersion = '7.0.0.0'; PowerShellVersion = '7.0'; CmdletsToExport = 'ConvertTo-SecureString', 'ConvertFrom-SecureString' }");
+  const before = process.env.PSModulePath;
+  process.env.PSModulePath = path.dirname(module);
+  try {
+    const store = new ConnectionStore({ folder });
+    await store.save(meta, 'secret');
+    expect(await store.key(meta.id)).toBe('secret');
+  } finally {
+    process.env.PSModulePath = before;
+  }
 });
 
 it('never writes keys where the system cannot protect them', async () => {
